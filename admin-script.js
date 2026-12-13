@@ -1,6 +1,7 @@
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwHj4M8CBdfQNb4so1IKhyWJAqvTSU03qvXt88Bl55j6Lds-UnS8ULre8OG1n3uK05m/exec';
 let allStudentsData = [];
 let currentCourse = 'all';
+let adminPassword = ''; // เก็บในหน่วยความจำเท่านั้น ส่งไปกับ getAdminData เพื่อให้ backend ตรวจซ้ำ
 
 // Login
 document.getElementById('loginForm').addEventListener('submit', async function(e) {
@@ -14,6 +15,7 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
         hideLoading();
         
         if (result.success && result.data.authenticated) {
+            adminPassword = password;
             document.getElementById('loginScreen').classList.remove('active');
             document.getElementById('adminDashboard').classList.add('active');
             loadAllData();
@@ -46,10 +48,17 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
 
 function logout() {
     if (confirm('ต้องการออกจากระบบหรือไม่?')) {
-        document.getElementById('adminDashboard').classList.remove('active');
-        document.getElementById('loginScreen').classList.add('active');
-        document.getElementById('loginForm').reset();
+        backToLogin();
     }
+}
+
+function backToLogin() {
+    adminPassword = '';
+    allStudentsData = [];
+    document.getElementById('tableBody').innerHTML = '';
+    document.getElementById('adminDashboard').classList.remove('active');
+    document.getElementById('loginScreen').classList.add('active');
+    document.getElementById('loginForm').reset();
 }
 
 // Load Data
@@ -58,21 +67,27 @@ async function loadAllData() {
     
     const callbackName = 'dataCallback_' + Date.now();
     window[callbackName] = function(result) {
+        hideLoading();
+
         if (result.success) {
             allStudentsData = result.data;
             updateDashboard();
             updateTable();
+        } else {
+            // backend ปฏิเสธ (เช่น รหัสผ่านไม่ผ่านการตรวจซ้ำ) -> กลับหน้าล็อกอิน
+            alert('ไม่สามารถโหลดข้อมูลได้ กรุณาเข้าสู่ระบบใหม่');
+            backToLogin();
         }
-        hideLoading();
-        
+
         // Cleanup
         delete window[callbackName];
         document.body.removeChild(script);
     };
-    
+
     const params = new URLSearchParams({
         action: 'getAdminData',
-        callback: callbackName
+        callback: callbackName,
+        password: adminPassword
     });
     
     const script = document.createElement('script');
